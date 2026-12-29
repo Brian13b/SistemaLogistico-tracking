@@ -12,6 +12,8 @@ class Dispositivo(Base):
     modelo = Column(String, default="CY06")
     firmware_version = Column(String) 
     activo = Column(Boolean, default=True)
+    # ID del vehículo en la base de Gestión (referencia entre servicios, sin clave foránea)
+    vehiculo_id = Column(Integer, nullable=True, index=True)
     created_at = Column("creado_en", DateTime(timezone=True), server_default=func.now())
     last_seen = Column("ultima_vez_visto", DateTime(timezone=True)) 
     

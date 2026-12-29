@@ -1,3 +1,4 @@
+import os
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
 from sqlalchemy.orm import declarative_base
 from core.config import settings
@@ -22,7 +23,8 @@ engine = create_async_engine(
     database_url, 
     echo=settings.DEBUG,
     pool_pre_ping=True,
-    connect_args={"ssl": "require"}
+    # Neon exige SSL. Para un Postgres local sin TLS: DB_SSL=disable
+    connect_args={} if os.getenv("DB_SSL") == "disable" else {"ssl": "require"}
 )
 
 AsyncSessionLocal = async_sessionmaker(

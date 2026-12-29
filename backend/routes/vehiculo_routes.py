@@ -30,14 +30,14 @@ async def listar_vehiculos(
     return await VehiculoService.obtener_vehiculos(db, skip, limit, activos_solo)
 
 @router.get("/{vehiculo_id}", response_model=VehiculoResponse)
-async def obtener_vehiculo(vehiculo_id: str, db: AsyncSession = Depends(get_db)):
+async def obtener_vehiculo(vehiculo_id: int, db: AsyncSession = Depends(get_db)):
     vehiculo = await VehiculoService.obtener_vehiculo_por_id(db, vehiculo_id)
     if not vehiculo:
         raise HTTPException(status_code=404, detail="Vehículo no encontrado")
     return vehiculo
 
 @router.get("/{vehiculo_id}/completo", response_model=VehiculoWithDispositivos)
-async def obtener_vehiculo_completo(vehiculo_id: str, db: AsyncSession = Depends(get_db)):
+async def obtener_vehiculo_completo(vehiculo_id: int, db: AsyncSession = Depends(get_db)):
     vehiculo = await VehiculoService.obtener_vehiculo_con_dispositivos(db, vehiculo_id)
     if not vehiculo:
         raise HTTPException(status_code=404, detail="Vehículo no encontrado")
@@ -51,7 +51,7 @@ async def obtener_vehiculo_por_patente(patente: str, db: AsyncSession = Depends(
     return vehiculo
 
 @router.put("/{vehiculo_id}", response_model=VehiculoResponse)
-async def actualizar_vehiculo(vehiculo_id: str, vehiculo_update: VehiculoUpdate, db: AsyncSession = Depends(get_db)):
+async def actualizar_vehiculo(vehiculo_id: int, vehiculo_update: VehiculoUpdate, db: AsyncSession = Depends(get_db)):
     vehiculo_existente = await VehiculoService.obtener_vehiculo_por_id(db, vehiculo_id)
     if not vehiculo_existente:
         raise HTTPException(status_code=404, detail="Vehículo no encontrado")
@@ -71,7 +71,7 @@ async def actualizar_vehiculo(vehiculo_id: str, vehiculo_update: VehiculoUpdate,
     return vehiculo_actualizado
 
 @router.delete("/{vehiculo_id}")
-async def eliminar_vehiculo(vehiculo_id: str, db: AsyncSession = Depends(get_db)):
+async def eliminar_vehiculo(vehiculo_id: int, db: AsyncSession = Depends(get_db)):
     eliminado = await VehiculoService.eliminar_vehiculo(db, vehiculo_id)
     if not eliminado:
         raise HTTPException(status_code=404, detail="Vehículo no encontrado")

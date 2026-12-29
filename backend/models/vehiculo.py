@@ -18,7 +18,7 @@ class Vehiculo(Base):
     velocidad_maxima_permitida = Column(Float)
     activo = Column(Boolean, default=True)
     created_at = Column("creado_en", DateTime(timezone=True), server_default=func.now())
-    dispositivo_id = Column(Integer, ForeignKey("dispositivos.id"), nullable=False)
+    dispositivo_id = Column(Integer, ForeignKey("dispositivos.id"), nullable=True)
 
     dispositivo = relationship("Dispositivo", back_populates="vehiculo")
 

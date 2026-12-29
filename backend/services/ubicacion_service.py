@@ -39,15 +39,19 @@ class UbicacionService:
     async def procesar_datos_tracker(db: AsyncSession, datos_tracker: UbicacionTracker) -> Ubicacion:
         """Procesar datos del tracker y crear ubicación"""
         try:
-            stmt = select(Dispositivo).where(Dispositivo.imei == datos_tracker.device_id)
+            # El IMEI (15 dígitos) viaja en 8 bytes: acepta registros con o sin el 0 inicial
+            candidatos = [datos_tracker.device_id, "0" + datos_tracker.device_id]
+            stmt = select(Dispositivo).where(Dispositivo.imei.in_(candidatos), Dispositivo.activo == True)
             result = await db.execute(stmt)
-            dispositivo = result.scalar_one_or_none()
+            dispositivo = result.scalars().first()
             
             if not dispositivo:
                 logger.warning(f"⚠️ IMEI desconocido intentando reportar: {datos_tracker.device_id}")
                 raise ValueError(f"Dispositivo {datos_tracker.device_id} no encontrado")
             
-            dispositivo.last_seen = datos_tracker.timestamp or datetime.now(timezone.utc)
+            momento = datos_tracker.timestamp or datetime.now(timezone.utc)
+            datos_tracker.timestamp = momento
+            dispositivo.last_seen = momento
             
             stmt_last = select(Ubicacion).where(
                 Ubicacion.dispositivo_id == dispositivo.id
@@ -127,16 +131,10 @@ class UbicacionService:
     async def obtener_recorrido_vehiculo(db: AsyncSession, vehiculo_id: str, fecha_inicio: Optional[datetime] = None, fecha_fin: Optional[datetime] = None) -> Optional[RutaResponse]:
         """Obtener el recorrido completo de un vehículo"""
         try:
-            vehiculo_stmt = select(Vehiculo).options(
-                selectinload(Vehiculo.dispositivos)
-            ).where(Vehiculo.id == vehiculo_id)
-            vehiculo_result = await db.execute(vehiculo_stmt)
-            vehiculo = vehiculo_result.scalar_one_or_none()
-            
-            if not vehiculo or not vehiculo.dispositivos:
-                return None
-            
-            dispositivos_ids = [d.id for d in vehiculo.dispositivos if d.activo]
+            # vehiculo_id es el ID del vehículo en Gestión
+            vehiculo_id = int(vehiculo_id)
+            resultado = await db.execute(select(Dispositivo).where(Dispositivo.vehiculo_id == vehiculo_id))
+            dispositivos_ids = [d.id for d in resultado.scalars().all()]
             if not dispositivos_ids:
                 return None
             
@@ -156,7 +154,7 @@ class UbicacionService:
             
             return RutaResponse(
                 dispositivo_id=dispositivos_ids[0] if dispositivos_ids else "",
-                vehiculo_patente=vehiculo.patente,
+                vehiculo_patente=None,
                 ubicaciones=ubicaciones,
                 total_puntos=len(ubicaciones),
                 distancia_total=distancia_total,
@@ -167,7 +165,7 @@ class UbicacionService:
             raise
     
     @staticmethod
-    async def obtener_ubicaciones_tiempo_real(db: AsyncSession, minutos_atras: int = 5) -> List[Dict]:
+    async def obtener_ubicaciones_tiempo_real(db: AsyncSession, minutos_atras: int = 10) -> List[Dict]:
         """Obtener ubicaciones recientes para monitoreo en tiempo real"""
         try:
             tiempo_limite = datetime.now(timezone.utc) - timedelta(minutes=minutos_atras)
@@ -183,14 +181,16 @@ class UbicacionService:
                 Ubicacion,
                 Dispositivo.imei,
                 Vehiculo.patente
-            ).select_from(
-                Ubicacion.join(
-                    subquery,
-                    and_(
+            ).join(
+                subquery,
+                and_(
                         Ubicacion.dispositivo_id == subquery.c.dispositivo_id,
                         Ubicacion.timestamp == subquery.c.max_timestamp
                     )
-                ).join(Dispositivo).outerjoin(Vehiculo)
+            ).join(
+                Dispositivo, Ubicacion.dispositivo_id == Dispositivo.id
+            ).outerjoin(
+                Vehiculo, Vehiculo.dispositivo_id == Dispositivo.id
             ).where(Dispositivo.activo == True)
             
             result = await db.execute(stmt)
