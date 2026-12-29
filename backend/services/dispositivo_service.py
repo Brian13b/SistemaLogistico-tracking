@@ -1,6 +1,7 @@
 from sqlalchemy import select, update, delete
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm.attributes import set_committed_value
+from models.ubicacion import Ubicacion
 from models.dispositivo import Dispositivo
 from schemas.dispositivo_schema import DispositivoCreate, DispositivoUpdate
 from typing import List, Optional
@@ -62,12 +63,16 @@ class DispositivoService:
     @staticmethod
     async def obtener_dispositivo_con_ubicaciones(db: AsyncSession, dispositivo_id: str, limit_ubicaciones: int = 100) -> Optional[Dispositivo]:
         """Obtener dispositivo con sus ubicaciones recientes"""
-        stmt = select(Dispositivo).options(
-            selectinload(Dispositivo.ubicaciones).limit(limit_ubicaciones)
-        ).where(Dispositivo.id == dispositivo_id)
-        result = await db.execute(stmt)
-        return result.scalar_one_or_none()
-    
+        dispositivo = await DispositivoService.obtener_dispositivo_por_id(db, dispositivo_id)
+        if not dispositivo:
+            return None
+        resultado = await db.execute(
+            select(Ubicacion).where(Ubicacion.dispositivo_id == dispositivo_id)
+            .order_by(Ubicacion.timestamp.desc()).limit(limit_ubicaciones)
+        )
+        set_committed_value(dispositivo, "ubicaciones", list(resultado.scalars().all()))
+        return dispositivo
+
     @staticmethod
     async def actualizar_dispositivo(db: AsyncSession, dispositivo_id: str, dispositivo_data: DispositivoUpdate) -> Optional[Dispositivo]:
         """Actualizar dispositivo"""
@@ -90,6 +95,8 @@ class DispositivoService:
     async def asignar_a_vehiculo(db: AsyncSession, dispositivo_id: str, vehiculo_id: str) -> Optional[Dispositivo]:
         """Asignar dispositivo a un vehículo"""
         try:
+            # Un vehículo tiene un solo rastreador: libera el anterior
+            await db.execute(update(Dispositivo).where(Dispositivo.vehiculo_id == vehiculo_id).values(vehiculo_id=None))
             stmt = update(Dispositivo).where(
                 Dispositivo.id == dispositivo_id
             ).values(vehiculo_id=vehiculo_id)

@@ -1,8 +1,12 @@
+import os
 from pathlib import Path
 from dotenv import load_dotenv
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
+from fastapi.responses import JSONResponse
+from sqlalchemy import text
 from fastapi.middleware.cors import CORSMiddleware
-from core.database import init_db
+from core.auth import permiso
+from core.database import engine, init_db
 from routes import (tracker, vehiculo_routes as vehiculos, dispositivo_routes as dispositivos)
 import logging
 
@@ -26,16 +30,16 @@ app = FastAPI(
 # CORS
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=[o.strip() for o in os.getenv("ALLOWED_ORIGINS", "*").split(",") if o.strip()],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
 # Incluir routers
-app.include_router(tracker.router, prefix="/api")
-app.include_router(vehiculos.router, prefix="/api")
-app.include_router(dispositivos.router, prefix="/api")
+app.include_router(tracker.router, prefix="/api", dependencies=[Depends(permiso)])
+app.include_router(vehiculos.router, prefix="/api", dependencies=[Depends(permiso)])
+app.include_router(dispositivos.router, prefix="/api", dependencies=[Depends(permiso)])
 
 @app.on_event("startup")
 async def startup_event():
@@ -49,9 +53,10 @@ async def startup_event():
 
 @app.get("/health")
 async def health_check():
-    """Health check para el API Gateway"""
-    return {
-        "status": "healthy",
-        "service": "tracking",
-        "timestamp": "2024-06-10T00:00:00Z"
-    }
+    """Health check para el API Gateway: verifica también la base de datos."""
+    try:
+        async with engine.connect() as conn:
+            await conn.execute(text("SELECT 1"))
+    except Exception:
+        return JSONResponse(status_code=503, content={"status": "unhealthy", "service": "tracking"})
+    return {"status": "healthy", "service": "tracking"}

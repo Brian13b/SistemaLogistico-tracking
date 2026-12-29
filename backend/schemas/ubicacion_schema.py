@@ -1,5 +1,5 @@
-from pydantic import BaseModel, Field
-from datetime import datetime
+from pydantic import BaseModel, Field, field_validator, model_validator
+from datetime import datetime, timezone
 from typing import Optional, List
 
 class UbicacionBase(BaseModel):
@@ -31,6 +31,18 @@ class UbicacionTracker(BaseModel):
     altitude: Optional[float] = Field(None, description="Altitud")
     accuracy: Optional[float] = Field(None, description="Precisión", ge=0)
     timestamp: Optional[datetime] = None
+
+    @field_validator('timestamp')
+    @classmethod
+    def con_zona_horaria(cls, v):
+        # Los equipos GT06 reportan en UTC
+        return v.replace(tzinfo=timezone.utc) if v and v.tzinfo is None else v
+
+    @model_validator(mode='after')
+    def sin_coordenada_nula(self):
+        if self.lat == 0 and self.lng == 0:
+            raise ValueError("Coordenada (0, 0) descartada: el equipo no tiene posición")
+        return self
 
 class RutaResponse(BaseModel):
     dispositivo_id: int

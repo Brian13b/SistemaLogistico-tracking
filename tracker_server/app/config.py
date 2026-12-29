@@ -10,16 +10,18 @@ class Settings(BaseSettings):
     TCP_PORT: int = int(os.getenv("TCP_PORT", 5023))
     
     # Configuración del backend
-    BACKEND_URL_TRACKING: str = os.getenv("BACKEND_URL_TRACKING", "https://sistemalogistico-tracking.onrender.com:8002/api/v1/tracker/data")
+    BACKEND_URL_TRACKING: str = os.getenv("BACKEND_URL_TRACKING", "http://localhost:8002/api/tracker/data")
     API_KEY: str = os.getenv("API_KEY", "")
     BACKEND_TIMEOUT: int = int(os.getenv("BACKEND_TIMEOUT", 5))
     
-    # Dispositivos permitidos
-    ALLOWED_DEVICES: list = [
-        dev.strip() for dev in os.getenv("ALLOWED_DEVICES", "").split(",") 
-        if dev.strip()
-    ]
-    
+    # IMEI permitidos, separados por comas. Vacío = se aceptan todos
+    ALLOWED_DEVICES: str = os.getenv("ALLOWED_DEVICES", "")
+
+    @property
+    def allowed_devices(self) -> list:
+        limpio = self.ALLOWED_DEVICES.strip().strip("[]")
+        return [d.strip().strip("\"'") for d in limpio.split(",") if d.strip()]
+
     # Configuración adicional
     LOG_LEVEL: str = os.getenv("LOG_LEVEL", "INFO")
     BUFFER_SIZE: int = int(os.getenv("BUFFER_SIZE", 1024))
