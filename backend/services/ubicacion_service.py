@@ -165,17 +165,16 @@ class UbicacionService:
             raise
     
     @staticmethod
-    async def obtener_ubicaciones_tiempo_real(db: AsyncSession, minutos_atras: int = 10) -> List[Dict]:
-        """Obtener ubicaciones recientes para monitoreo en tiempo real"""
+    async def obtener_ubicaciones_tiempo_real(db: AsyncSession, minutos_atras: Optional[int] = None) -> List[Dict]:
+        """Última posición conocida de cada dispositivo; con minutos_atras, solo las recientes."""
         try:
-            tiempo_limite = datetime.now(timezone.utc) - timedelta(minutes=minutos_atras)
-            
-            subquery = select(
+            consulta = select(
                 Ubicacion.dispositivo_id,
                 func.max(Ubicacion.timestamp).label('max_timestamp')
-            ).where(
-                Ubicacion.timestamp >= tiempo_limite
-            ).group_by(Ubicacion.dispositivo_id).subquery()
+            )
+            if minutos_atras:
+                consulta = consulta.where(Ubicacion.timestamp >= datetime.now(timezone.utc) - timedelta(minutes=minutos_atras))
+            subquery = consulta.group_by(Ubicacion.dispositivo_id).subquery()
             
             stmt = select(
                 Ubicacion,

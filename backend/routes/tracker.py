@@ -27,7 +27,7 @@ async def recibir_datos_tracker(datos_tracker: UbicacionTracker, db: AsyncSessio
         raise HTTPException(status_code=400, detail=f"Error procesando datos: {str(e)}")
 
 @router.get("/tiempo-real", response_model=List[Dict[str, Any]])
-async def obtener_ubicaciones_live(minutos_atras: int = Query(5, description="Ventana de tiempo en minutos"), db: AsyncSession = Depends(get_db)):
+async def obtener_ubicaciones_live(minutos_atras: Optional[int] = Query(None, description="Solo posiciones de los últimos N minutos"), db: AsyncSession = Depends(get_db)):
     try:
         return await UbicacionService.obtener_ubicaciones_tiempo_real(db, minutos_atras)
     except Exception as e:
@@ -91,7 +91,7 @@ async def obtener_recorrido_vehiculo(
 
 @router.get("/dispositivo/{dispositivo_id}/ultima-ubicacion", response_model=UbicacionResponse)
 async def obtener_ultima_ubicacion(dispositivo_id: int, db: AsyncSession = Depends(get_db)):
-    ubicacion = await UbicacionService.obtener_ultima_ubicacion(db, dispositivo_id)
+    ubicacion = await UbicacionService.obtener_ubicacion_actual(db, dispositivo_id)
     if not ubicacion:
         raise HTTPException(
             status_code=404,
